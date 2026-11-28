@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -25,7 +26,7 @@ _DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
 
 
 def _digest(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+    return hmac.new(settings.database_url.encode("utf-8"), value.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def _login_keys(email: str, request: Request) -> tuple[str, str | None]:
