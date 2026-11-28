@@ -41,7 +41,7 @@ def attach_session_cookies(
         max_age=max_age,
         httponly=True,
         secure=settings.cookie_secure,
-        samesite=settings.cookie_samesite,,
+        samesite=settings.cookie_samesite,
         path="/",
     )
     response.set_cookie(
@@ -50,7 +50,7 @@ def attach_session_cookies(
         max_age=settings.device_cookie_days * 86400,
         httponly=True,
         secure=settings.cookie_secure,
-        samesite=settings.cookie_samesite,,
+        samesite=settings.cookie_samesite,
         path="/",
     )
 
@@ -61,7 +61,7 @@ def clear_session_cookie(response: Response) -> None:
         path="/",
         secure=settings.cookie_secure,
         httponly=True,
-        samesite=settings.cookie_samesite,,
+        samesite=settings.cookie_samesite,
     )
 
 
@@ -71,7 +71,7 @@ def clear_device_cookie(response: Response) -> None:
         path="/",
         secure=settings.cookie_secure,
         httponly=True,
-        samesite=settings.cookie_samesite,,
+        samesite=settings.cookie_samesite,
     )
 
 
