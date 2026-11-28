@@ -32,7 +32,7 @@ type HomeResponse = {
 type SearchResult = {
   provider: string;
   provider_track_id: string;
-  track_id: string | null;
+  track_id?: string | null;
   title: string;
   artists: string[];
   album: string | null;
@@ -151,13 +151,13 @@ function mapSearchTrack(item: SearchResult, country: string): Track {
   const id = item.track_id || item.provider + ":" + item.provider_track_id;
   return {
     id,
-    trackId: item.track_id,
+    trackId: item.track_id ?? null,
     provider: item.provider,
     providerTrackId: item.provider_track_id,
     title: item.title,
     artist: item.artists?.join(", ") || "Artista sin ficha",
-    artwork: item.artwork,
-    durationSeconds: item.duration,
+    artwork: item.artwork ?? null,
+    durationSeconds: item.duration ?? null,
     country,
     tone: trackTone(id),
   };
