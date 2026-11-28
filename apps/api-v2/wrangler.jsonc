@@ -6,6 +6,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "observability": { "enabled": true },
+  "vars": {
+    "PORTAL_ORIGIN": "https://kubanfy-portal-staging.globumlatinmusic.workers.dev"
+  },
   "containers": [{ "class_name": "KubanFyAuthContainer", "image": "./Dockerfile", "max_instances": 3 }],
   "durable_objects": { "bindings": [{ "name": "AUTH_CONTAINER", "class_name": "KubanFyAuthContainer" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KubanFyAuthContainer"] }]
