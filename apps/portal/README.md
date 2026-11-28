@@ -1,36 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KubanFy 2 — Dashboard web
 
-## Getting Started
+Dashboard responsive (web/PWA), desplegable como Worker independiente en Cloudflare. No sustituye ni sobrescribe `kubanfy-web-staging` ni `kubanfy-auth-web`.
 
-First, run the development server:
+## Integraciones
+
+- **Autenticación y perfil:** `kubanfy-auth-v2`, mediante la cookie HttpOnly de sesión y `GET /api/v1/auth/me`. El Worker de auth agrega el origen del portal a CORS usando `PORTAL_ORIGIN`.
+- **Descubrimiento:** `GET /v1/discovery/home?country=XX`, consultado desde Route Handlers del portal.
+- **Búsqueda:** `GET /v1/music/search?q=...`, consultado desde Route Handlers del portal.
+- **Reproducción:** `POST /v1/music/preview`; el audio se carga en un elemento `audio` y el reproductor muestra el progreso real.
+- **Preferencias locales:** país de contenido, favoritos y actividad reciente se guardan en el navegador y se identifican expresamente como datos locales.
+
+## Variables
+
+Copia `.env.example` a `.env.local` para desarrollo. `KUBANFY_API_BASE_URL` es una variable solo de servidor; no debe renombrarse a `NEXT_PUBLIC_*`.
+
+- `KUBANFY_API_BASE_URL`: API de música (por defecto, staging).
+- `NEXT_PUBLIC_AUTH_API_URL`: Worker de autenticación.
+- `NEXT_PUBLIC_AUTH_WEB_URL`: interfaz web de inicio de sesión.
+
+## Desarrollo y validación
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run typecheck
+npm run lint
+npm run build:cloudflare
+npm run preview
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+El build de Cloudflare usa OpenNext y Wrangler. El workflow `.github/workflows/portal-ci.yml` ejecuta typecheck, ESLint y build para Workers en cada PR/push relevante. **No despliega automáticamente** el Dashboard.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Despliegue
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+El Worker configurado se llama `kubanfy-portal-staging`. El despliegue debe realizarse de forma deliberada después de validar el preview y configurar las variables de entorno en Cloudflare Workers Builds o en el entorno de ejecución. No apuntar este proyecto al Worker `kubanfy-web-staging`, que ya sirve otro frontend.
 
-## Learn More
+## Límites conocidos de integración
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+El login actual de auth-v2 usa cookie HttpOnly; el API de biblioteca/música privada utiliza Bearer Token. Son contratos de autenticación distintos. Por eso esta versión no presenta favoritos locales como sincronizados con la cuenta ni inventa el estado Premium. La sincronización de biblioteca y entitlements requiere un puente de identidad backend diseñado y probado; no se debe resolver guardando tokens sensibles en localStorage.
