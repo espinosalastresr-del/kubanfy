@@ -7,6 +7,8 @@ type AuthStatus = "loading" | "authenticated" | "guest" | "unavailable";
 type Track = {
   id: string;
   trackId: string | null;
+  provider?: string;
+  providerTrackId?: string;
   title: string;
   artist: string;
   artwork: string | null;
@@ -150,6 +152,8 @@ function mapSearchTrack(item: SearchResult, country: string): Track {
   return {
     id,
     trackId: item.track_id,
+    provider: item.provider,
+    providerTrackId: item.provider_track_id,
     title: item.title,
     artist: item.artists?.join(", ") || "Artista sin ficha",
     artwork: item.artwork,
@@ -380,8 +384,8 @@ export default function Dashboard() {
   async function playTrack(track: Track) {
     setPlaybackError("");
     setCurrent(track);
-    if (!track.trackId) {
-      setPlaybackError("Esta búsqueda todavía no corresponde a una canción publicada en el catálogo de KubanFy.");
+    if (!track.trackId && !(track.provider && track.providerTrackId)) {
+      setPlaybackError("Esta búsqueda todavía no tiene una fuente reproducible configurada.");
       return;
     }
     setPlaybackBusy(true);
@@ -389,7 +393,7 @@ export default function Dashboard() {
       const response = await fetch("/api/catalog/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ track_id: track.trackId }),
+        body: JSON.stringify(track.trackId ? { track_id: track.trackId } : { provider: track.provider, provider_track_id: track.providerTrackId }),
         cache: "no-store",
       });
       const preview = await response.json().catch(() => null) as PreviewResponse | { error?: string } | null;
