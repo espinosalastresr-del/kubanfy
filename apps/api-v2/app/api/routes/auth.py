@@ -177,7 +177,7 @@ async def list_devices(identity: CurrentIdentity, db: DbSession) -> list[DeviceR
 
 @router.delete("/devices/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_device(
-    device_id: UUID, identity: CurrentIdentity, request: Request, response: Response, db: DbSession
+    device_id: UUID, identity: CurrentIdentity, response: Response, db: DbSession
 ) -> Response:
     user, current_session = identity
     device = await db.scalar(
