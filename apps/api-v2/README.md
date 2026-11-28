@@ -31,6 +31,18 @@ All tables live in PostgreSQL schema auth_v2. The isolated Neon branch is kubanf
 
 OpenAPI docs are disabled in production.
 
+
+## Account security: devices and sessions
+- Successful registration/login also issues a separate opaque, HttpOnly, Secure (in production), SameSite=Lax device cookie. The raw device token is never stored; only its SHA-256 hash is persisted in `auth_v2.user_devices`.
+- Each account may have at most three active registered devices (`MAX_DEVICES_PER_USER=3`). A fourth device receives HTTP 409 until an existing device is revoked. Existing sessions are associated with their device record.
+- `GET /api/v1/auth/devices` lists active devices, last activity, IP/country context, user-agent and active-session count.
+- `DELETE /api/v1/auth/devices/{device_id}` revokes that device and all its sessions immediately.
+- `GET /api/v1/auth/sessions` lists active sessions and marks the current session.
+- `DELETE /api/v1/auth/sessions/{session_id}` revokes one session remotely. Revoking the current session also clears its session cookie.
+- Login throttling records failed attempts only. Defaults: 5 failures per normalized email and 20 per client IP in a rolling 15-minute window; blocked requests receive HTTP 429 and `Retry-After`. Stored identifiers are HMAC digests keyed from the configured database URL, not raw email/IP values. Attempts older than 24 hours are pruned during login traffic.
+- Relevant settings: `MAX_DEVICES_PER_USER`, `DEVICE_COOKIE_NAME`, `DEVICE_COOKIE_DAYS`, `LOGIN_RATE_LIMIT_WINDOW_MINUTES`, `LOGIN_RATE_LIMIT_EMAIL_ATTEMPTS`, and `LOGIN_RATE_LIMIT_IP_ATTEMPTS`.
+- The browser must preserve cookies and send credentialed requests to the auth origin. Device identity is cookie-managed by the API; no JavaScript-readable device secret or custom device header is required.
+
 ## Licence notice
 The legal licence is not defined yet. Registration records explicit consent to the configured placeholder version draft-pending-v1. This is not final legal text; production registration must remain disabled until the actual agreement is approved and presented.
 
