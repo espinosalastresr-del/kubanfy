@@ -186,3 +186,85 @@ async def test_admin_endpoint_is_denied_to_free_and_granted_by_database_role(cli
     assert result.json()["admin"] is True
     assert "admin" in result.json()["roles"]
     assert "admin.dashboard.access" in result.json()["permissions"]
+
+
+@pytest.mark.asyncio
+async def test_login_rate_limit_blocks_repeated_bad_passwords(client):
+    from app.core.config import settings
+
+    previous_email_limit = settings.login_rate_limit_email_attempts
+    settings.login_rate_limit_email_attempts = 3
+    try:
+        payload = {"email": "throttle@example.com", "password": "incorrect-password", "remember_me": False}
+        for _ in range(3):
+            response = await client.post("/api/v1/auth/login", json=payload)
+            assert response.status_code == 401
+        blocked = await client.post("/api/v1/auth/login", json=payload)
+        assert blocked.status_code == 429
+        assert blocked.headers["retry-after"]
+    finally:
+        settings.login_rate_limit_email_attempts = previous_email_limit
+
+
+@pytest.mark.asyncio
+async def test_device_limit_and_remote_device_revocation(client):
+    payload = {
+        "full_name": "Device Test User", "age": 25, "email": "devices@example.com",
+        "password": "A-Strong-Password-2026", "password_confirmation": "A-Strong-Password-2026",
+        "country_of_origin": "CU", "accept_terms": True,
+    }
+    assert (await client.post("/api/v1/auth/register", json=payload)).status_code == 201
+    client.cookies.delete(settings.cookie_name)
+    for _ in range(2):
+        client.cookies.delete(settings.device_cookie_name)
+        login = await client.post(
+            "/api/v1/auth/login",
+            json={"email": payload["email"], "password": payload["password"], "remember_me": True},
+        )
+        assert login.status_code == 200
+    devices = await client.get("/api/v1/auth/devices")
+    assert devices.status_code == 200
+    assert len(devices.json()) == 3
+    assert sum(1 for device in devices.json() if device["is_current"]) == 1
+
+    client.cookies.delete(settings.device_cookie_name)
+    blocked = await client.post(
+        "/api/v1/auth/login",
+        json={"email": payload["email"], "password": payload["password"], "remember_me": True},
+    )
+    assert blocked.status_code == 409
+
+    first_device_id = devices.json()[0]["id"]
+    revoked = await client.delete(f"/api/v1/auth/devices/{first_device_id}")
+    assert revoked.status_code == 204
+    allowed = await client.post(
+        "/api/v1/auth/login",
+        json={"email": payload["email"], "password": payload["password"], "remember_me": True},
+    )
+    assert allowed.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_sessions_can_be_listed_and_revoked_remotely(client):
+    payload = {
+        "full_name": "Session Test User", "age": 25, "email": "sessions@example.com",
+        "password": "A-Strong-Password-2026", "password_confirmation": "A-Strong-Password-2026",
+        "country_of_origin": "CU", "accept_terms": True,
+    }
+    assert (await client.post("/api/v1/auth/register", json=payload)).status_code == 201
+    first_session = (await client.get("/api/v1/auth/sessions")).json()[0]
+    second_login = await client.post(
+        "/api/v1/auth/login",
+        json={"email": payload["email"], "password": payload["password"], "remember_me": True},
+    )
+    assert second_login.status_code == 200
+    sessions = await client.get("/api/v1/auth/sessions")
+    assert sessions.status_code == 200
+    assert len(sessions.json()) == 2
+    assert sum(1 for session in sessions.json() if session["is_current"]) == 1
+    revoked = await client.delete(f"/api/v1/auth/sessions/{first_session['id']}")
+    assert revoked.status_code == 204
+    remaining = await client.get("/api/v1/auth/sessions")
+    assert remaining.status_code == 200
+    assert len(remaining.json()) == 1
+    assert (await client.get("/api/v1/auth/me")).status_code == 200
