@@ -58,7 +58,7 @@ async def _check_login_rate_limit(
             LoginAttempt.attempted_at >= window_start,
         )
     )
-    ip_count = 0
+    ip_count: int | None = 0
     if ip_hash:
         ip_count = await db.scalar(
             select(func.count(LoginAttempt.id)).where(
