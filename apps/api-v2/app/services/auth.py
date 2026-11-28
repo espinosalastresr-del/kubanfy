@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, Request, status
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -37,6 +38,9 @@ async def _check_login_rate_limit(
 ) -> None:
     now = datetime.now(UTC)
     window_start = now - timedelta(minutes=settings.login_rate_limit_window_minutes)
+    # Bound table growth without requiring a separate scheduled cleanup worker.
+    await db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - timedelta(hours=24)))
+    await db.commit()
     email_count = await db.scalar(
         select(func.count(LoginAttempt.id)).where(
             LoginAttempt.email_hash == email_hash,
@@ -90,16 +94,12 @@ async def register_user(
     db.add(user)
     try:
         await db.flush()
-    except Exception as exc:
-        from sqlalchemy.exc import IntegrityError
-
-        if isinstance(exc, IntegrityError):
-            await db.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Ya existe una cuenta con ese correo electrónico.",
-            ) from exc
-        raise
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ya existe una cuenta con ese correo electrónico.",
+        ) from exc
     return await create_session(db, user, request, remember_me=True)
 
 
