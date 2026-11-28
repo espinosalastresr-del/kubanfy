@@ -17,9 +17,9 @@ type Track = {
   rank?: number;
   tone: string;
 };
-type Artist = { id: string; name: string; slug: string; country: string; verified: boolean };
+type Artist = { id: string; name: string; slug: string; verified: boolean };
 type RankedTrack = { rank: number; track_id: string; title: string; score?: number; metrics?: Record<string, unknown> };
-type ReleaseTrack = { id: string; title: string; duration: number | null; status: string };
+type ReleaseTrack = { id: string; title: string; duration: number | null };
 type HomeResponse = {
   country: string;
   local_artists: Artist[];
