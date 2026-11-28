@@ -194,7 +194,7 @@ function TrackCard({ track, favorite, onFavorite, onPlay }: {
 }) {
   return (
     <article className="track-card">
-      <button className="cover-button" onClick={onPlay} aria-label={"Reproducir " + track.title}>
+      <button className="cover-button" onClick={onPlay} disabled={!track.provider || !track.providerTrackId} aria-label={"Vista previa de " + track.title}>
         <Cover track={track} />
         <span className="cover-play"><Icon name="play" /></span>
       </button>
@@ -217,7 +217,7 @@ function TrackRow({ track, index, favorite, onFavorite, onPlay }: {
 }) {
   return (
     <div className="track-row">
-      <button className="track-index" onClick={onPlay} aria-label={"Reproducir " + track.title}>{String(index).padStart(2, "0")}</button>
+      <button className="track-index" onClick={onPlay} disabled={!track.provider || !track.providerTrackId} aria-label={"Vista previa de " + track.title}>{String(index).padStart(2, "0")}</button>
       <Cover track={track} size="small" />
       <button className="track-row-info" onClick={onPlay}><strong>{track.title}</strong><small>{track.artist}</small></button>
       <span className="track-country">{track.country}</span>
@@ -384,8 +384,8 @@ export default function Dashboard() {
   async function playTrack(track: Track) {
     setPlaybackError("");
     setCurrent(track);
-    if (!track.trackId && !(track.provider && track.providerTrackId)) {
-      setPlaybackError("Esta búsqueda todavía no tiene una fuente reproducible configurada.");
+    if (!(track.provider && track.providerTrackId)) {
+      setPlaybackError("Esta canción no ofrece una vista previa oficial. La reproducción completa requiere una sesión autorizada.");
       return;
     }
     setPlaybackBusy(true);
@@ -393,7 +393,7 @@ export default function Dashboard() {
       const response = await fetch("/api/catalog/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(track.trackId ? { track_id: track.trackId } : { provider: track.provider, provider_track_id: track.providerTrackId }),
+        body: JSON.stringify({ provider: track.provider, provider_track_id: track.providerTrackId }),
         cache: "no-store",
       });
       const preview = await response.json().catch(() => null) as PreviewResponse | { error?: string } | null;
