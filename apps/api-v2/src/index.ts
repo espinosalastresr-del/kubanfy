@@ -22,6 +22,7 @@ export class KubanFyAuthContainer extends Container {
       DATABASE_URL: env.DATABASE_URL,
       ENVIRONMENT: "production",
       COOKIE_SECURE: "true",
+      COOKIE_SAMESITE: "none",
       TRUST_CLOUDFLARE_HEADERS: "true",
       CORS_ORIGINS: corsOrigins || "http://localhost:5173",
       TERMS_VERSION: env.TERMS_VERSION ?? "draft-pending-v1"

@@ -1,3 +1,4 @@
+from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -12,9 +13,16 @@ class Settings(BaseSettings):
     database_url_sync: str = "postgresql+psycopg://kubanfy:change-me@localhost:5432/kubanfy_auth_v2"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     cookie_secure: bool = True
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     cookie_name: str = "kubanfy_session"
+    device_cookie_name: str = "kubanfy_device"
+    device_cookie_days: int = 365
+    max_devices_per_user: int = 3
     session_remember_days: int = 30
     session_short_hours: int = 12
+    login_rate_limit_window_minutes: int = 15
+    login_rate_limit_email_attempts: int = 5
+    login_rate_limit_ip_attempts: int = 20
     trust_cloudflare_headers: bool = False
     terms_version: str = "draft-pending-v1"
     registration_enabled: bool = False
