@@ -4,7 +4,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, Request, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -42,6 +42,16 @@ async def _check_login_rate_limit(
     # Bound table growth without requiring a separate scheduled cleanup worker.
     await db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - timedelta(hours=24)))
     await db.commit()
+
+    # Transaction-scoped advisory locks serialize concurrent failures for the
+    # same account/IP, preventing parallel requests from racing past the limits.
+    lock_keys = {int(email_hash[:16], 16)}
+    if ip_hash:
+        lock_keys.add(int(ip_hash[:16], 16))
+    for unsigned_key in sorted(lock_keys):
+        signed_key = unsigned_key if unsigned_key < 2**63 else unsigned_key - 2**64
+        await db.execute(text("SELECT pg_advisory_xact_lock(:lock_key)"), {"lock_key": signed_key})
+
     email_count = await db.scalar(
         select(func.count(LoginAttempt.id)).where(
             LoginAttempt.email_hash == email_hash,
