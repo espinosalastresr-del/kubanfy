@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     database_url_sync: str = "postgresql+psycopg://kubanfy:change-me@localhost:5432/kubanfy_auth_v2"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     cookie_secure: bool = True
+    cookie_samesite: str = "lax"
     cookie_name: str = "kubanfy_session"
     device_cookie_name: str = "kubanfy_device"
     device_cookie_days: int = 365
