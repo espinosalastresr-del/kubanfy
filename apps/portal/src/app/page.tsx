@@ -32,7 +32,6 @@ type HomeResponse = {
 type SearchResult = {
   provider: string;
   provider_track_id: string;
-  track_id?: string | null;
   title: string;
   artists: string[];
   album: string | null;
@@ -148,10 +147,10 @@ function mapHomeTracks(home: HomeResponse, country: string): Track[] {
 }
 
 function mapSearchTrack(item: SearchResult, country: string): Track {
-  const id = item.track_id || item.provider + ":" + item.provider_track_id;
+  const id = item.provider + ":" + item.provider_track_id;
   return {
     id,
-    trackId: item.track_id ?? null,
+    trackId: null,
     provider: item.provider,
     providerTrackId: item.provider_track_id,
     title: item.title,
