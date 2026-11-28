@@ -4,6 +4,7 @@ interface Env {
   AUTH_CONTAINER: DurableObjectNamespace<KubanFyAuthContainer>;
   DATABASE_URL: string;
   CORS_ORIGINS?: string;
+  PORTAL_ORIGIN?: string;
   TERMS_VERSION?: string;
 }
 
@@ -14,12 +15,15 @@ export class KubanFyAuthContainer extends Container {
 
   constructor(ctx: DurableObjectState<{}>, env: Env) {
     super(ctx, env);
+    const corsOrigins = [env.CORS_ORIGINS, env.PORTAL_ORIGIN]
+      .filter((origin): origin is string => Boolean(origin && origin.trim()))
+      .join(",");
     this.envVars = {
       DATABASE_URL: env.DATABASE_URL,
       ENVIRONMENT: "production",
       COOKIE_SECURE: "true",
       TRUST_CLOUDFLARE_HEADERS: "true",
-      CORS_ORIGINS: env.CORS_ORIGINS ?? "http://localhost:5173",
+      CORS_ORIGINS: corsOrigins || "http://localhost:5173",
       TERMS_VERSION: env.TERMS_VERSION ?? "draft-pending-v1"
     };
   }
