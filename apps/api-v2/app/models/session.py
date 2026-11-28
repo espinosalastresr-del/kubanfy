@@ -20,11 +20,15 @@ class UserSession(Base):
         UniqueConstraint("token_hash", name="uq_auth_v2_sessions_token_hash"),
         Index("ix_auth_v2_sessions_user_id", "user_id"),
         Index("ix_auth_v2_sessions_expires_at", "expires_at"),
+        Index("ix_auth_v2_sessions_device_id", "device_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("auth_v2.users.id", ondelete="CASCADE"), nullable=False
+    )
+    device_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_v2.user_devices.id", ondelete="SET NULL"), nullable=True
     )
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
