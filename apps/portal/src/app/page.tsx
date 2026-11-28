@@ -59,6 +59,28 @@ type AuthResponse = {
     content_country: string | null;
   };
 };
+type ManagedDevice = {
+  id: string;
+  name: string;
+  created_at: string;
+  last_seen_at: string;
+  last_ip: string | null;
+  last_country: string | null;
+  user_agent: string | null;
+  is_current: boolean;
+  active_sessions: number;
+};
+type ManagedSession = {
+  id: string;
+  device_id: string | null;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  last_ip: string | null;
+  last_country: string | null;
+  user_agent: string | null;
+  is_current: boolean;
+};
 type PreviewResponse = {
   available: boolean;
   url?: string | null;
@@ -243,6 +265,11 @@ export default function Dashboard() {
   const [authStatus, setAuthStatus] = useState<AuthStatus>("loading");
   const [session, setSession] = useState<AuthResponse | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [devices, setDevices] = useState<ManagedDevice[]>([]);
+  const [managedSessions, setManagedSessions] = useState<ManagedSession[]>([]);
+  const [securityState, setSecurityState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [securityError, setSecurityError] = useState("");
+  const [securityBusyId, setSecurityBusyId] = useState<string | null>(null);
   const [current, setCurrent] = useState<Track | null>(null);
   const [playing, setPlaying] = useState(false);
   const [playbackBusy, setPlaybackBusy] = useState(false);
@@ -431,6 +458,98 @@ export default function Dashboard() {
     }
   }
 
+  const loadSecurity = useCallback(async () => {
+    setSecurityState("loading");
+    setSecurityError("");
+    try {
+      const [deviceResponse, sessionResponse] = await Promise.all([
+        fetch(AUTH_API + "/api/v1/auth/devices", {
+          credentials: "include", cache: "no-store", headers: { Accept: "application/json" },
+        }),
+        fetch(AUTH_API + "/api/v1/auth/sessions", {
+          credentials: "include", cache: "no-store", headers: { Accept: "application/json" },
+        }),
+      ]);
+      if (deviceResponse.status === 401 || sessionResponse.status === 401) {
+        setSession(null);
+        setAuthStatus("guest");
+        setDevices([]);
+        setManagedSessions([]);
+        throw new Error("La sesión expiró. Inicia sesión nuevamente.");
+      }
+      if (!deviceResponse.ok || !sessionResponse.ok) {
+        throw new Error("No se pudo consultar la seguridad de la cuenta.");
+      }
+      const [deviceData, sessionData] = await Promise.all([
+        deviceResponse.json() as Promise<ManagedDevice[]>,
+        sessionResponse.json() as Promise<ManagedSession[]>,
+      ]);
+      if (!Array.isArray(deviceData) || !Array.isArray(sessionData)) {
+        throw new Error("El servicio devolvió un inventario de seguridad inválido.");
+      }
+      setDevices(deviceData);
+      setManagedSessions(sessionData);
+      setSecurityState("ready");
+    } catch (error) {
+      setSecurityError(error instanceof Error ? error.message : "Error al consultar dispositivos y sesiones.");
+      setSecurityState("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === "perfil" && authStatus === "authenticated") void loadSecurity();
+  }, [tab, authStatus, loadSecurity]);
+
+  async function revokeManagedDevice(device: ManagedDevice) {
+    if (!window.confirm("¿Revocar este dispositivo y todas sus sesiones?")) return;
+    setSecurityBusyId(device.id);
+    setSecurityError("");
+    try {
+      const response = await fetch(AUTH_API + "/api/v1/auth/devices/" + encodeURIComponent(device.id), {
+        method: "DELETE", credentials: "include", cache: "no-store",
+      });
+      if (response.status !== 204) throw new Error(response.status === 404 ? "El dispositivo ya no existe." : "No se pudo revocar el dispositivo.");
+      if (device.is_current) {
+        setSession(null);
+        setAuthStatus("guest");
+        setDevices([]);
+        setManagedSessions([]);
+        window.location.href = AUTH_WEB + "/login";
+        return;
+      }
+      await loadSecurity();
+    } catch (error) {
+      setSecurityError(error instanceof Error ? error.message : "No se pudo revocar el dispositivo.");
+    } finally {
+      setSecurityBusyId(null);
+    }
+  }
+
+  async function revokeManagedSession(session: ManagedSession) {
+    if (!window.confirm("¿Cerrar esta sesión de forma remota?")) return;
+    setSecurityBusyId(session.id);
+    setSecurityError("");
+    try {
+      const response = await fetch(AUTH_API + "/api/v1/auth/sessions/" + encodeURIComponent(session.id), {
+        method: "DELETE", credentials: "include", cache: "no-store",
+      });
+      if (response.status !== 204) throw new Error(response.status === 404 ? "La sesión ya no existe." : "No se pudo cerrar la sesión.");
+      if (session.is_current) {
+        setSession(null);
+        setAuthStatus("guest");
+        setDevices([]);
+        setManagedSessions([]);
+        window.location.href = AUTH_WEB + "/login";
+        return;
+      }
+      await loadSecurity();
+    } catch (error) {
+      setSecurityError(error instanceof Error ? error.message : "No se pudo cerrar la sesión.");
+    } finally {
+      setSecurityBusyId(null);
+    }
+  }
+
   async function logout() {
     try {
       const response = await fetch(AUTH_API + "/api/v1/auth/logout", {
@@ -585,6 +704,26 @@ export default function Dashboard() {
                   <div className="settings-card"><div><strong>País de origen</strong><p>Dato registrado en tu cuenta.</p></div><span className="pill">{session.user.country_of_origin}</span></div>
                   <div className="settings-card"><div><strong>Roles</strong><p>Permisos devueltos por el servicio de autenticación.</p></div><span className="pill">{session.user.roles.length ? session.user.roles.join(", ") : "Usuario"}</span></div>
                   <div className="settings-card"><div><strong>Sesión válida hasta</strong><p>Fecha de expiración devuelta por auth-v2.</p></div><span className="pill">{new Date(session.session.expires_at).toLocaleString("es-ES")}</span></div>
+                  <section className="settings-card security-management">
+                    <div className="security-heading"><div><strong>Seguridad de la cuenta</strong><p>Gestiona hasta tres dispositivos y las sesiones que tienen acceso a tu cuenta.</p></div><button className="outline-button" onClick={() => void loadSecurity()} disabled={securityState === "loading"}>{securityState === "loading" ? "Actualizando…" : "Actualizar"}</button></div>
+                    {securityState === "loading" && <p>Consultando dispositivos y sesiones…</p>}
+                    {securityState === "error" && <div role="alert"><p>{securityError}</p><button className="text-action" onClick={() => void loadSecurity()}>Reintentar</button></div>}
+                    {securityState === "ready" && <>
+                      <div className="security-subheading"><strong>Dispositivos ({devices.length}/3)</strong><small>Revocar un dispositivo cierra todas sus sesiones.</small></div>
+                      {devices.length === 0 && <p>No hay dispositivos registrados.</p>}
+                      {devices.map((device) => <div className="security-row" key={device.id}>
+                        <div><strong>{device.name}</strong><small>{device.is_current ? "Este dispositivo · " : ""}{device.last_country || "Ubicación desconocida"} · {device.active_sessions} sesión(es)</small><small>Última actividad: {new Date(device.last_seen_at).toLocaleString("es-ES")}</small></div>
+                        <button className="outline-button danger-button" disabled={securityBusyId === device.id} onClick={() => void revokeManagedDevice(device)}>{securityBusyId === device.id ? "Revocando…" : "Revocar"}</button>
+                      </div>)}
+                      <div className="security-subheading"><strong>Sesiones activas ({managedSessions.length})</strong><small>Puedes cerrar una sesión sin revocar todo el dispositivo.</small></div>
+                      {managedSessions.length === 0 && <p>No hay sesiones activas.</p>}
+                      {managedSessions.map((item) => <div className="security-row" key={item.id}>
+                        <div><strong>{item.is_current ? "Sesión actual" : "Otra sesión"}</strong><small>{item.last_country || "Ubicación desconocida"} · {item.last_ip || "IP desconocida"}</small><small>Última actividad: {new Date(item.last_seen_at).toLocaleString("es-ES")} · Expira: {new Date(item.expires_at).toLocaleDateString("es-ES")}</small></div>
+                        <button className="outline-button danger-button" disabled={securityBusyId === item.id} onClick={() => void revokeManagedSession(item)}>{securityBusyId === item.id ? "Cerrando…" : "Cerrar sesión"}</button>
+                      </div>)}
+                    </>}
+                    {securityError && securityState !== "error" && <p role="alert">{securityError}</p>}
+                  </section>
                   <div className="settings-card"><div><strong>Estado Premium</strong><p>La consulta de entitlements aún requiere unificar la identidad entre auth-v2 y el API de música.</p></div><span className="pill">No disponible</span></div>
                   <div className="settings-card"><div><strong>Sesión</strong><p>Cerrar la sesión segura del servicio de autenticación.</p></div><button className="outline-button" onClick={logout}>Cerrar sesión</button></div>
                 </>
