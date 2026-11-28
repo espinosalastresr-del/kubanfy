@@ -233,6 +233,7 @@ export default function Dashboard() {
   const [home, setHome] = useState<HomeResponse | null>(null);
   const [homeState, setHomeState] = useState<"loading" | "ready" | "error">("loading");
   const [homeError, setHomeError] = useState("");
+  const [homeReloadKey, setHomeReloadKey] = useState(0);
   const [searchResults, setSearchResults] = useState<Track[]>([]);
   const [searchState, setSearchState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [searchError, setSearchError] = useState("");
@@ -331,7 +332,7 @@ export default function Dashboard() {
         setHomeState("error");
       });
     return () => controller.abort();
-  }, [country]);
+  }, [country, homeReloadKey]);
 
   useEffect(() => {
     const value = query.trim();
@@ -502,7 +503,7 @@ export default function Dashboard() {
           </label>
           <div className="top-actions">
             <span className="country-label">Música de</span>
-            <select aria-label="País de contenido" value={country} onChange={(event) => setCountry(event.target.value)}>
+            <select aria-label="País de contenido" value={country} onChange={(event) => { localCountryPreference.current = true; setCountry(event.target.value); }}>
               <option value="CU">🇨🇺 Cuba</option><option value="US">🇺🇸 Estados Unidos</option><option value="ES">🇪🇸 España</option><option value="PR">🇵🇷 Puerto Rico</option><option value="MX">🇲🇽 México</option>
             </select>
             <button className="top-avatar" aria-label="Abrir perfil" onClick={() => setTab("perfil")}>{displayName.slice(0, 1).toUpperCase()}</button>
@@ -529,7 +530,7 @@ export default function Dashboard() {
               <section className="section-block">
                 <div className="section-heading"><div><span className="section-overline">DATOS EN VIVO DEL API</span><h2>Lo más escuchado en {countryName}</h2></div><span className="pill">{homeState === "ready" ? homeTracks.length + " canciones" : "Catálogo"}</span></div>
                 {homeState === "loading" && <div className="empty-state compact-empty"><h3>Consultando el catálogo…</h3><p>Estamos cargando los datos del servicio de KubanFy.</p></div>}
-                {homeState === "error" && <div className="empty-state compact-empty"><h3>No pudimos cargar el catálogo</h3><p>{homeError}</p><button className="text-action" onClick={() => setCountry((value) => value)}>Reintentar <Icon name="refresh" /></button></div>}
+                {homeState === "error" && <div className="empty-state compact-empty"><h3>No pudimos cargar el catálogo</h3><p>{homeError}</p><button className="text-action" onClick={() => setHomeReloadKey((value) => value + 1)}>Reintentar <Icon name="refresh" /></button></div>}
                 {homeState === "ready" && (homeTracks.length ? <div className="wide-track-list">{homeTracks.map((track, index) => <TrackRow key={track.id} track={track} index={track.rank || index + 1} favorite={favorites.some((item) => item.id === track.id)} onFavorite={() => toggleFavorite(track)} onPlay={() => void playTrack(track)} />)}</div> : <div className="empty-state compact-empty"><h3>Aún no hay canciones publicadas</h3><p>El catálogo de este país todavía no contiene canciones disponibles.</p></div>)}
               </section>
 
