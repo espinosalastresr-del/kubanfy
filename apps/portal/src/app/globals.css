@@ -36,3 +36,18 @@
 
 .cover-button:disabled,.track-index:disabled{cursor:not-allowed;opacity:.62}
 .cover-button:disabled .cover-play{display:none}
+
+
+.security-management { display: block; }
+.security-heading, .security-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.security-heading { margin-bottom: 1rem; }
+.security-heading > div, .security-row > div { min-width: 0; }
+.security-subheading { display: flex; flex-direction: column; gap: .25rem; margin: 1.25rem 0 .5rem; }
+.security-subheading small, .security-row small { display: block; opacity: .72; font-size: .78rem; margin-top: .2rem; }
+.security-row { padding: .85rem 0; border-top: 1px solid var(--border, rgba(127,127,127,.2)); }
+.security-row > div { overflow-wrap: anywhere; }
+.danger-button { flex: 0 0 auto; }
+@media (max-width: 560px) {
+  .security-heading, .security-row { align-items: flex-start; }
+  .security-row { flex-direction: column; }
+}
