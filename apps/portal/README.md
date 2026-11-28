@@ -7,7 +7,7 @@ Dashboard responsive (web/PWA), desplegable como Worker independiente en Cloudfl
 - **Autenticación y perfil:** `kubanfy-auth-v2`, mediante la cookie HttpOnly de sesión y `GET /api/v1/auth/me`. El Worker de auth agrega el origen del portal a CORS usando `PORTAL_ORIGIN`.
 - **Descubrimiento:** `GET /v1/discovery/home?country=XX`, consultado desde Route Handlers del portal.
 - **Búsqueda:** `GET /v1/music/search?q=...`, consultado desde Route Handlers del portal.
-- **Reproducción:** `POST /v1/music/preview`; el audio se carga en un elemento `audio` y el reproductor muestra el progreso real.
+- **Vistas previas:** `POST /v1/music/preview` usando exclusivamente `provider` + `provider_track_id`; el audio se carga en un elemento `audio` y el reproductor muestra el progreso real. No se usa `track_id` en esta ruta porque el backend actual puede devolver una URL firmada de descarga completa en calidad baja.
 - **Preferencias locales:** país de contenido, favoritos y actividad reciente se guardan en el navegador y se identifican expresamente como datos locales.
 
 ## Variables
