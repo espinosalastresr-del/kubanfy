@@ -28,6 +28,6 @@
     "eslint-config-next": "15.5.29",
     "@eslint/eslintrc": "^3",
     "typescript": "^5",
-    "wrangler": "4.68.0"
+    "wrangler": "4.169.0"
   }
 }
